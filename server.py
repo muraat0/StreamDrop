@@ -5,6 +5,7 @@ import shutil
 import queue
 import json
 import threading
+import time
 from flask import Flask, request, jsonify, render_template, Response, send_file, after_this_request
 import yt_dlp
 
@@ -21,7 +22,28 @@ HAS_FFMPEG = shutil.which("ffmpeg") is not None or os.path.exists(os.path.join(B
 progress_queues = {}
 # Biten indirmeler: görev kimliği -> sunucudaki dosya yolu.
 # İstemci dosyayı yalnızca görev kimliğiyle ister, hiçbir zaman yol göndermez.
-completed_files = {}
+completed_files = {}  # task_id -> (dosya yolu, tamamlanma zamanı)
+completed_lock = threading.Lock()
+# İndirilip hiç alınmayan dosyalar bu süreden sonra silinir (saniye)
+COMPLETED_TTL = int(os.environ.get("STREAMDROP_FILE_TTL", "1800"))
+
+
+def remove_file_quietly(path):
+    try:
+        if path and is_inside_download_dir(path) and os.path.isfile(path):
+            os.remove(path)
+    except OSError:
+        pass
+
+
+def sweep_expired_files():
+    now = time.time()
+    with completed_lock:
+        expired = [tid for tid, (_, done_at) in completed_files.items()
+                   if now - done_at > COMPLETED_TTL]
+        paths = [completed_files.pop(tid)[0] for tid in expired]
+    for path in paths:
+        remove_file_quietly(path)
 
 @app.route("/")
 def index():
@@ -93,6 +115,7 @@ def fetch_media():
 
 @app.route("/api/start-download", methods=["POST"])
 def start_download():
+    sweep_expired_files()
     data = request.get_json(silent=True) or {}
     url = data.get("url")
     format_id = data.get("format_id")
@@ -167,7 +190,8 @@ def start_download():
                 matched = glob.glob(os.path.join(DOWNLOAD_DIR, f"{safe_name}_{video_id}.*"))
                 
                 if matched:
-                    completed_files[task_id] = matched[0]
+                    with completed_lock:
+                        completed_files[task_id] = (matched[0], time.time())
                     q.put({
                         "status": "completed",
                         "filename": os.path.basename(matched[0])
@@ -210,8 +234,11 @@ def is_inside_download_dir(path):
 
 @app.route("/api/get-file")
 def get_file():
+    sweep_expired_files()
     task_id = request.args.get("task", "")
-    filepath = completed_files.pop(task_id, None)
+    with completed_lock:
+        entry = completed_files.pop(task_id, None)
+    filepath = entry[0] if entry else None
     if not filepath or not is_inside_download_dir(filepath) or not os.path.isfile(filepath):
         return "Dosya bulunamadı", 404
 
