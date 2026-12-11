@@ -99,4 +99,5 @@ Görüntü ve sesi birleştirmek ve MP3'e dönüştürmek için FFmpeg gerekir. 
   | `STREAMDROP_HOST` | `127.0.0.1` | Aynı ağdaki cihazlara açmak için `0.0.0.0` (yalnızca güvendiğiniz ağda) |
   | `STREAMDROP_PORT` | `8080` | Sunucu portu |
   | `STREAMDROP_DEBUG` | kapalı | Flask hata ayıklama modu için `1` (ağa açıkken kullanmayın) |
+  | `STREAMDROP_FILE_TTL` | `1800` | İndirilip tarayıcıya alınmayan dosyaların kaç saniye sonra silineceği |
 - Yalnızca indirme hakkınız olan içerikleri indirin; platformların kullanım koşullarına uymak kullanıcının sorumluluğundadır.
