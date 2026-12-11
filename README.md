@@ -30,7 +30,7 @@ Bir video bağlantısını yapıştırıp çözünürlük seçerek video ya da y
 | `POST /api/fetch` | Bağlantının başlığını, küçük resmini ve mevcut çözünürlükleri döndürür (indirme yapmaz) |
 | `POST /api/start-download` | İndirmeyi arka plandaki bir iş parçacığında başlatır ve bir görev kimliği döndürür |
 | `GET /api/progress/<id>` | O görevin ilerlemesini SSE akışı olarak gönderir |
-| `GET /api/get-file` | Biten dosyayı tarayıcıya gönderir ve ardından siler |
+| `GET /api/get-file?task=<id>` | O göreve ait biten dosyayı tarayıcıya gönderir ve ardından siler; yalnızca geçici indirme klasöründeki dosyaları verir |
 
 İndirme iş parçacığı yt-dlp'nin ilerleme bildirimlerini bir `queue.Queue`'ya yazar; SSE ucu bu kuyruğu okuyup arayüze aktarır.
 
@@ -92,5 +92,11 @@ Görüntü ve sesi birleştirmek ve MP3'e dönüştürmek için FFmpeg gerekir. 
 
 ## 📝 Notlar
 
-- Sunucu `0.0.0.0:8080` adresinde ve Flask `debug=True` ile çalışır; aynı ağdaki diğer cihazlar da erişebilir. Yalnızca kendi bilgisayarınızda ve güvendiğiniz bir ağda kullanın.
+- Sunucu varsayılan olarak yalnızca bu bilgisayardan (`127.0.0.1:8080`) erişilebilir ve hata ayıklama modu kapalıdır. Ortam değişkenleriyle değiştirilebilir:
+
+  | Değişken | Varsayılan | Açıklama |
+  |---|---|---|
+  | `STREAMDROP_HOST` | `127.0.0.1` | Aynı ağdaki cihazlara açmak için `0.0.0.0` (yalnızca güvendiğiniz ağda) |
+  | `STREAMDROP_PORT` | `8080` | Sunucu portu |
+  | `STREAMDROP_DEBUG` | kapalı | Flask hata ayıklama modu için `1` (ağa açıkken kullanmayın) |
 - Yalnızca indirme hakkınız olan içerikleri indirin; platformların kullanım koşullarına uymak kullanıcının sorumluluğundadır.

@@ -348,7 +348,7 @@
                         progressPercentText.innerText = "100%";
                         progressStatusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> İndirme Başarılı! Dosya alınıyor...`;
                         
-                        window.location.href = `/api/get-file?path=${encodeURIComponent(info.filepath)}`;
+                        window.location.href = `/api/get-file?task=${encodeURIComponent(taskId)}`;
                         showToast("Dosya başarıyla indirildi!", "success");
 
                         setTimeout(() => {
