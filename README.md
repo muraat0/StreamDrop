@@ -1,50 +1,96 @@
-# StreamDrop Web Video & Audio Downloader
+# 🎬 StreamDrop: Web Video & Ses İndirici
 
-Modern, hızlı ve kullanıcı dostu bir arayüze sahip; **Flask** ve **yt-dlp** tabanlı yerel medya indirme aracı. Çeşitli sosyal medya platformlarından video ve ses içeriklerini çözünürlük seçimiyle indirmeyi ve arka planda **FFmpeg** entegrasyonuyla görüntü-ses akışlarını kayıpsız birleştirmeyi sağlar.
+![Python](https://img.shields.io/badge/Python-3-blue?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.0-lightgrey?logo=flask)
+![yt-dlp](https://img.shields.io/badge/yt--dlp-motor-red)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-birleştirme-green?logo=ffmpeg)
 
----
+Bir video bağlantısını yapıştırıp çözünürlük seçerek video ya da yalnızca ses (MP3) indirmeyi sağlayan, kendi bilgisayarınızda çalışan bir web aracı. Arka planda **yt-dlp** ile indirir, **FFmpeg** ile ayrı gelen görüntü ve ses akışlarını tek MP4 dosyasında birleştirir ve indirme ilerlemesini **Server-Sent Events (SSE)** ile arayüze canlı aktarır.
 
-## 🌟 Öne Çıkan Özellikler
+## 🖥️ Ekran Görüntüleri
 
-* **Geniş Platform Desteği:** X (Twitter), TikTok, Instagram, Vimeo ve daha birçok popüler video platformuyla tam uyumluluk.
-* **Akıllı Akış Birleştirme (Muxing):** FFmpeg entegrasyonu sayesinde ayrık gelen yüksek çözünürlüklü görüntü ve ses akışlarını otomatik olarak birleştirir; sessiz video sorununu ortadan kaldırır.
-* **Dinamik Çözünürlük ve Format Seçimi:** Kaynaktan alınan çözünürlükleri (1080p, 720p, 480p vb.) otomatik tespit eder ve doğrudan MP3 (yalnızca ses) indirme seçeneği sunar.
-* **Canlı İlerleme Takibi (SSE):** Server-Sent Events mimarisiyle indirme yüzdesi, hız ve kalan süre bilgilerini arayüze canlı olarak aktarır.
-* **Otomatik Önbellek Yönetimi:** İndirme tamamlanıp kullanıcı dosyayı teslim aldıktan sonra geçici dosyaları diskten temizleyerek yer kaplamasını önler.
-* **Tek Tıkla Kurulum ve Başlatma:** Windows için hazırlanmış `.bat` betikleriyle bağımlılıkları otomatik kurar ve tarayıcıyı doğrudan açar.
+<!-- TODO: Ekran görüntülerini docs/ klasörüne ekleyip aşağıdaki satırların yorumunu kaldır.
+![Bağlantı ve kalite seçimi](docs/kalite-secimi.png)
+![Canlı indirme ilerlemesi](docs/ilerleme.png)
+-->
 
----
+## ✨ Özellikler
+
+- **Çok sayıda site:** yt-dlp'nin desteklediği sitelerden indirme yapar (X, TikTok, Instagram, Vimeo gibi). Bir sitenin çalışıp çalışmadığı yt-dlp'nin güncel sürümüne bağlıdır; `baslat.bat` her açılışta yt-dlp'yi günceller.
+- **Çözünürlük seçimi:** Bağlantıdaki mevcut çözünürlükleri (1080p, 720p, 480p vb.) listeler ve seçilen çözünürlükte indirir.
+- **Sadece ses:** Sesi 192 kbps MP3 olarak çıkarır (FFmpeg gerekir).
+- **Görüntü + ses birleştirme:** Ayrı gelen yüksek çözünürlüklü görüntü ve ses akışlarını FFmpeg ile tek MP4 dosyasında birleştirir.
+- **Canlı ilerleme:** İndirme yüzdesi, hız ve kalan süre SSE üzerinden arayüze anlık gelir.
+- **Geçici dosya temizliği:** Dosya tarayıcıya gönderildikten sonra sunucudaki kopyası silinir.
+
+## ⚙️ Nasıl Çalışıyor?
+
+| Uç | Görevi |
+|---|---|
+| `POST /api/fetch` | Bağlantının başlığını, küçük resmini ve mevcut çözünürlükleri döndürür (indirme yapmaz) |
+| `POST /api/start-download` | İndirmeyi arka plandaki bir iş parçacığında başlatır ve bir görev kimliği döndürür |
+| `GET /api/progress/<id>` | O görevin ilerlemesini SSE akışı olarak gönderir |
+| `GET /api/get-file` | Biten dosyayı tarayıcıya gönderir ve ardından siler |
+
+İndirme iş parçacığı yt-dlp'nin ilerleme bildirimlerini bir `queue.Queue`'ya yazar; SSE ucu bu kuyruğu okuyup arayüze aktarır.
 
 ## 🛠️ Kullanılan Teknolojiler
 
-* **Backend:** Python 3, Flask
-* **Çekirdek Motor:** `yt-dlp`
-* **Medya İşleme:** FFmpeg
-* **Asenkron Yapı:** Threading, Queue & Server-Sent Events (SSE)
+| Katman | Teknoloji |
+|---|---|
+| Sunucu | Python 3, Flask |
+| İndirme motoru | yt-dlp |
+| Medya işleme | FFmpeg |
+| Eşzamanlılık | `threading`, `queue`, Server-Sent Events |
+| Arayüz | HTML, CSS, JavaScript (`templates/index.html`) |
 
----
+## 🚀 Kurulum ve Çalıştırma
+
+> Gereksinim: Python 3 ve (önerilir) FFmpeg
+
+### Windows (tek tıkla)
+
+1. `kurulum.bat` ile bağımlılıkları kurun.
+2. FFmpeg'i ekleyin (aşağıya bakın).
+3. `baslat.bat` ile başlatın. Tarayıcıda `http://localhost:8080` açılır.
+
+### Manuel (tüm platformlar)
+
+```bash
+git clone https://github.com/muraat0/StreamDrop.git
+cd StreamDrop
+
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+source .venv/bin/activate
+
+pip install -r requirements.txt
+python server.py
+```
+
+Ardından tarayıcıda **http://localhost:8080** adresini açın.
+
+### 🎞️ FFmpeg
+
+Görüntü ve sesi birleştirmek ve MP3'e dönüştürmek için FFmpeg gerekir. Dosya boyutu nedeniyle depoda yer almaz. Sunucu açılırken konsolda `FFmpeg Durumu: AKTİF` ya da `BULUNAMADI` yazar.
+
+- **Windows:** [ffmpeg.org/download.html](https://ffmpeg.org/download.html) sayfasındaki Windows derlemelerinden birini indirin, arşivin `bin` klasöründeki `ffmpeg.exe` ve `ffprobe.exe` dosyalarını `server.py` ile aynı klasöre kopyalayın.
+- **Linux / macOS:** Paket yöneticinizle kurun (ör. `sudo apt install ffmpeg` veya `brew install ffmpeg`). PATH'te bulunan `ffmpeg` otomatik kullanılır.
 
 ## 📂 Proje Yapısı
 
 ```text
+├── server.py            # Flask API, indirme iş parçacıkları ve SSE
 ├── templates/
-│   └── index.html          # Web arayüzü
-├── server.py               # Flask API ve arka plan iş parçacığı yönetimi
-├── requirements.txt        # Python bağımlılıkları
-├── kurulum.bat             # Bağımlılıkları kuran kurulum betiği
-├── baslat.bat              # Uygulamayı başlatan ve tarayıcıyı açan betik
-├── ffmpeg.exe              # Medya işleme motoru (yerel dizin)
-└── ffprobe.exe             # Akış analiz motoru (yerel dizin)
+│   └── index.html       # Web arayüzü
+├── requirements.txt     # Python bağımlılıkları
+├── kurulum.bat          # Windows kurulum betiği
+├── baslat.bat           # Windows başlatma betiği (yt-dlp'yi de günceller)
+├── ffmpeg.exe           # (depoda yok) Windows'ta elle eklenir
+└── ffprobe.exe          # (depoda yok) Windows'ta elle eklenir
+```
 
+## 📝 Notlar
 
-
-🎬 FFmpeg Kurulumu (Yüksek çözünürlüklü ve boyutlu videolar için tavsiye edilir)
-
-Ses ve görüntünün kayıpsız birleştirilmesi ve MP3 dönüştürme işlemleri için projenin FFmpeg motoruna ihtiyacı vardır. Boyut sınırı nedeniyle bu dosyalar GitHub deposunda yer almaz. Aşağıdaki yöntemi kullanarak kolayca edinebilirsiniz:
-
-Taşınabilir (Portable) Kurulum Adımları
-FFmpeg Release Essentials (.zip) bağlantısına tıklayarak güncel derlemeyi indirin.
-
-İndirilen .zip arşivini açın ve içerisindeki bin klasörüne girin.
-
-Orada bulunan ffmpeg.exe ve ffprobe.exe dosyalarını kopyalayıp doğrudan projenin ana dizinine (server.py dosyasının yanına) yapıştırın.
+- Sunucu `0.0.0.0:8080` adresinde ve Flask `debug=True` ile çalışır; aynı ağdaki diğer cihazlar da erişebilir. Yalnızca kendi bilgisayarınızda ve güvendiğiniz bir ağda kullanın.
+- Yalnızca indirme hakkınız olan içerikleri indirin; platformların kullanım koşullarına uymak kullanıcının sorumluluğundadır.
