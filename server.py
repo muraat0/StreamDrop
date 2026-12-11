@@ -5,6 +5,7 @@ import shutil
 import queue
 import json
 import threading
+import time
 from flask import Flask, request, jsonify, render_template, Response, send_file, after_this_request
 import yt_dlp
 
@@ -19,6 +20,30 @@ os.environ["PATH"] = BASE_DIR + os.pathsep + os.environ.get("PATH", "")
 HAS_FFMPEG = shutil.which("ffmpeg") is not None or os.path.exists(os.path.join(BASE_DIR, "ffmpeg.exe"))
 
 progress_queues = {}
+# Biten indirmeler: görev kimliği -> sunucudaki dosya yolu.
+# İstemci dosyayı yalnızca görev kimliğiyle ister, hiçbir zaman yol göndermez.
+completed_files = {}  # task_id -> (dosya yolu, tamamlanma zamanı)
+completed_lock = threading.Lock()
+# İndirilip hiç alınmayan dosyalar bu süreden sonra silinir (saniye)
+COMPLETED_TTL = int(os.environ.get("STREAMDROP_FILE_TTL", "1800"))
+
+
+def remove_file_quietly(path):
+    try:
+        if path and is_inside_download_dir(path) and os.path.isfile(path):
+            os.remove(path)
+    except OSError:
+        pass
+
+
+def sweep_expired_files():
+    now = time.time()
+    with completed_lock:
+        expired = [tid for tid, (_, done_at) in completed_files.items()
+                   if now - done_at > COMPLETED_TTL]
+        paths = [completed_files.pop(tid)[0] for tid in expired]
+    for path in paths:
+        remove_file_quietly(path)
 
 @app.route("/")
 def index():
@@ -90,6 +115,7 @@ def fetch_media():
 
 @app.route("/api/start-download", methods=["POST"])
 def start_download():
+    sweep_expired_files()
     data = request.get_json(silent=True) or {}
     url = data.get("url")
     format_id = data.get("format_id")
@@ -164,10 +190,11 @@ def start_download():
                 matched = glob.glob(os.path.join(DOWNLOAD_DIR, f"{safe_name}_{video_id}.*"))
                 
                 if matched:
+                    with completed_lock:
+                        completed_files[task_id] = (matched[0], time.time())
                     q.put({
                         "status": "completed",
-                        "filename": os.path.basename(matched[0]),
-                        "filepath": matched[0]
+                        "filename": os.path.basename(matched[0])
                     })
                 else:
                     q.put({"status": "error", "message": "Dosya bulunamadı."})
@@ -200,10 +227,19 @@ def progress_stream(task_id):
 
     return Response(generate(), mimetype="text/event-stream")
 
+def is_inside_download_dir(path):
+    base = os.path.realpath(DOWNLOAD_DIR)
+    target = os.path.realpath(path)
+    return os.path.commonpath([base, target]) == base and target != base
+
 @app.route("/api/get-file")
 def get_file():
-    filepath = request.args.get("path")
-    if not filepath or not os.path.exists(filepath):
+    sweep_expired_files()
+    task_id = request.args.get("task", "")
+    with completed_lock:
+        entry = completed_files.pop(task_id, None)
+    filepath = entry[0] if entry else None
+    if not filepath or not is_inside_download_dir(filepath) or not os.path.isfile(filepath):
         return "Dosya bulunamadı", 404
 
     filename = os.path.basename(filepath)
@@ -220,7 +256,11 @@ def get_file():
     return send_file(filepath, as_attachment=True, download_name=filename)
 
 if __name__ == "__main__":
-    PORT = 8080
+    PORT = int(os.environ.get("STREAMDROP_PORT", "8080"))
+    # Varsayılan olarak yalnızca bu bilgisayardan erişilebilir.
+    # Aynı ağdaki cihazlara açmak için: STREAMDROP_HOST=0.0.0.0
+    HOST = os.environ.get("STREAMDROP_HOST", "127.0.0.1")
+    DEBUG = os.environ.get("STREAMDROP_DEBUG") == "1"
     print(f"\n🚀 Servis Hazır: http://localhost:{PORT}")
     print(f"🎬 FFmpeg Durumu: {'AKTİF' if HAS_FFMPEG else 'BULUNAMADI'}\n")
-    app.run(debug=True, host="0.0.0.0", port=PORT)
+    app.run(debug=DEBUG, host=HOST, port=PORT)
