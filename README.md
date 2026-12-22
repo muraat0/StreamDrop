@@ -90,6 +90,15 @@ Görüntü ve sesi birleştirmek ve MP3'e dönüştürmek için FFmpeg gerekir. 
 └── ffprobe.exe          # (depoda yok) Windows'ta elle eklenir
 ```
 
+## 🧪 Testler
+
+```bash
+pip install pytest
+python -m pytest
+```
+
+Testler ağa çıkmaz. İndirilen dosyaların bir kez verilmesini, süresi dolanların silinmesini ve indirme klasörü dışına erişilememesini denetler.
+
 ## 📝 Notlar
 
 - Sunucu varsayılan olarak yalnızca bu bilgisayardan (`127.0.0.1:8080`) erişilebilir ve hata ayıklama modu kapalıdır. Ortam değişkenleriyle değiştirilebilir:
